@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cờ Caro 15×15</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 10px;
+            -webkit-app-region: drag;
+        }
+        h1 { color: white; margin-bottom: 15px; font-size: 1.5rem; -webkit-app-region: no-drag; }
+        .turn { color: white; font-size: 1.2rem; margin-bottom: 15px; }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            gap: 1px;
+            background: #2d2d2d;
+            padding: 3px;
+            border-radius: 8px;
+            width: min(85vw, 85vh);
+            height: min(85vw, 85vh);
+            max-width: 600px;
+            max-height: 600px;
+        }
+        .cell {
+            background: white;
+            border: none;
+            border-radius: 2px;
+            font-size: min(2.5vw, 2.5vh);
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cell:hover:not(:disabled) { background: #e0e0e0; }
+        .cell:disabled { cursor: not-allowed; }
+        .message { margin-top: 15px; font-size: 1.4rem; color: #ffd700; min-height: 35px; }
+        .btn-restart {
+            margin-top: 15px;
+            padding: 10px 25px;
+            font-size: 1rem;
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+        }
+        .btn-restart:hover { background: #ff5252; }
+        #cv2-overlay-controls {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 8px;
+            z-index: 2147483647;
+            -webkit-app-region: no-drag;
+            pointer-events: auto;
+        }
+        #cv2-submit-result {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            white-space: pre-wrap;
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            max-height: 200px;
+            overflow: auto;
+            z-index: 2147483646;
+        }
+    </style>
+</head>
+<body>
+<div id="cv2-overlay-controls" style="-webkit-app-region: no-drag; pointer-events: auto;">
+  <button id="cv2-submit-btn" style="padding:8px 14px;border-radius:8px;border:1px solid #007aff;background:#007aff;color:#fff;cursor:pointer;font-weight:600;-webkit-app-region:no-drag;pointer-events:auto">Nộp bài</button>
+  <button id="cv2-close-btn" style="padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#f2f2f2;cursor:pointer;-webkit-app-region:no-drag;pointer-events:auto">Đóng</button>
+</div>
+<pre id="cv2-submit-result"></pre>
+    
+    <h1>🎮 Cờ Caro 15×15</h1>
+    <div class="turn" id="turnDisplay">Lượt: ❌ (X)</div>
+    <div class="board" id="board"></div>
+    <div class="message" id="message"></div>
+    <button class="btn-restart" id="restartBtn">🔄 Chơi lại</button>
+
+    <script>
+        console.log('[Renderer] Script starting...');
+        const SIZE = 15, WIN_COUNT = 5;
+        let currentPlayer = 'X', gameBoard = Array(SIZE*SIZE).fill(''), gameActive = true;
+        const board = document.getElementById('board');
+        const turnDisplay = document.getElementById('turnDisplay');
+        const message = document.getElementById('message');
+        const restartBtn = document.getElementById('restartBtn');
+
+        function createBoard() {
+            board.innerHTML = '';
+            for (let i = 0; i < SIZE * SIZE; i++) {
+                const cell = document.createElement('button');
+                cell.className = 'cell';
+                cell.addEventListener('click', () => handleCellClick(i));
+                board.appendChild(cell);
+            }
+        }
+        function handleCellClick(i) {
+            if (gameBoard[i] !== '' || !gameActive) return;
+            gameBoard[i] = currentPlayer;
+            const cells = document.querySelectorAll('.cell');
+            cells[i].textContent = currentPlayer === 'X' ? '❌' : '⭕';
+            if (checkWin(i)) {
+                gameActive = false;
+                message.textContent = '🎉 ' + (currentPlayer === 'X' ? '❌' : '⭕') + ' thắng!';
+                cells.forEach(c => c.disabled = true);
+                return;
+            }
+            if (gameBoard.every(c => c !== '')) { gameActive = false; message.textContent = '🤝 Hoà!'; return; }
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            turnDisplay.textContent = 'Lượt: ' + (currentPlayer === 'X' ? '❌' : '⭕') + ' (' + currentPlayer + ')';
+        }
+        function checkWin(idx) {
+            const r = Math.floor(idx / SIZE), c = idx % SIZE;
+            for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+                let cnt = 1;
+                for (let i = 1; i < WIN_COUNT; i++) {
+                    if (r+i*dr >= 0 && r+i*dr < SIZE && c+i*dc >= 0 && c+i*dc < SIZE && gameBoard[(r+i*dr)*SIZE+(c+i*dc)] === currentPlayer) cnt++;
+                    else break;
+                }
+                for (let i = 1; i < WIN_COUNT; i++) {
+                    if (r-i*dr >= 0 && r-i*dr < SIZE && c-i*dc >= 0 && c-i*dc < SIZE && gameBoard[(r-i*dr)*SIZE+(c-i*dc)] === currentPlayer) cnt++;
+                    else break;
+                }
+                if (cnt >= WIN_COUNT) return true;
+            }
+            return false;
+        }
+        function resetGame() { gameBoard = Array(SIZE*SIZE).fill(''); currentPlayer = 'X'; gameActive = true; message.textContent = ''; turnDisplay.textContent = 'Lượt: ❌ (X)'; createBoard(); }
+        restartBtn.addEventListener('click', resetGame);
+        createBoard();
+
+        console.log('[Renderer] Checking window.trangden...');
+        console.log('[Renderer] window.trangden =', window.trangden);
+        const closeBtn = document.getElementById('cv2-close-btn');
+        const submitBtn = document.getElementById('cv2-submit-btn');
+        const resultPre = document.getElementById('cv2-submit-result');
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                console.log('[Renderer] Close button clicked');
+                if (window.trangden && window.trangden.hideWindow) {
+                    window.trangden.hideWindow();
+                } else {
+                    resultPre.textContent = 'Lỗi: window.trangden.hideWindow không tồn tại';
+                }
+            });
+            console.log('[Renderer] Close button event bound');
+        }
+        if (submitBtn) {
+            submitBtn.addEventListener('click', async () => {
+                console.log('[Renderer] Submit button clicked');
+                submitBtn.disabled = true;
+                resultPre.textContent = 'Đang nộp...';
+                try {
+                    if (!window.trangden) {
+                        throw new Error('window.trangden không tồn tại! Kiểm tra preload.js');
+                    }
+                    if (!window.trangden.submitHomework) {
+                        throw new Error('window.trangden.submitHomework không tồn tại!');
+                    }
+                    console.log('[Renderer] Calling submitHomework...');
+                    const res = await window.trangden.submitHomework();
+                    console.log('[Renderer] submitHomework result:', res);
+                    resultPre.textContent = JSON.stringify(res, null, 2);
+                } catch (e) {
+                    console.error('[Renderer] Error:', e);
+                    resultPre.textContent = 'Lỗi: ' + (e.message || String(e));
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+            console.log('[Renderer] Submit button event bound');
+        }
+        console.log('[Renderer] All events ready');
+    </script>
+</body>
+</html>
